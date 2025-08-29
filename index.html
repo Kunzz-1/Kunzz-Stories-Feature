@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Kunzz's Stories Feature</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <h1>Kunzz's Stories Feature</h1>
+
+    <!-- Story Bar -->
+    <div class="story-bar" id="storyBar"></div>
+
+    <!-- Hidden File Input -->
+    <input type="file" id="fileInput" accept="image/*,video/*" hidden />
+
+    <!-- Story Viewer -->
+    <div class="story-viewer" id="storyViewer">
+      <div class="stories-progress" id="storiesProgress"></div>
+      <button class="close-btn" onclick="closeStory()">X</button>
+      <button class="nav-btn left" onclick="prevStory()">&#10094;</button>
+      <div id="storyContent"></div>
+      <button class="nav-btn right" onclick="nextStory()">&#10095;</button>
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
