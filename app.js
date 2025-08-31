@@ -25,6 +25,8 @@ request.onerror = function () {
 
 // Save Story
 function saveStory(story) {
+  // Add user property, e.g., "kunzz"
+  story.user = "kunzz";
   const tx = db.transaction("stories", "readwrite");
   tx.objectStore("stories").put(story);
   tx.oncomplete = () => loadStories();
@@ -63,93 +65,127 @@ function renderStories() {
   const storyBar = document.getElementById("storyBar");
   storyBar.innerHTML = `<div class="story add-story" onclick="document.getElementById('fileInput').click()">+</div>`;
 
-  stories.forEach((story, index) => {
+  // Group stories by user
+  const userStories = {};
+  stories.forEach((story) => {
+    if (!userStories[story.user]) userStories[story.user] = [];
+    userStories[story.user].push(story);
+  });
+
+  Object.keys(userStories).forEach((user, index) => {
     const div = document.createElement("div");
     div.className = "story";
     div.dataset.index = index;
 
-    // Progress bar for each story (ensure it's first for layering)
-    div.innerHTML = `
-      <div class="story-progress-container">
-        <div class="story-progress-bar" id="story-progress-${index}"></div>
-      </div>
-    `;
-
-    if (story.type === "image") {
-      div.innerHTML += `<img src="${story.content}" alt="story">`;
+    // Show first story's image/video as preview
+    const firstStory = userStories[user][0];
+    if (firstStory.type === "image") {
+      div.innerHTML += `<img src="${firstStory.content}" alt="story">`;
     } else {
-      const videoURL = URL.createObjectURL(story.content);
+      const videoURL = URL.createObjectURL(firstStory.content);
       div.innerHTML += `<video src="${videoURL}" muted></video>`;
     }
-    div.onclick = () => openStory(index);
+
+    // Clicking opens all stories for this user
+    div.onclick = () => openUserStories(userStories[user]);
     storyBar.appendChild(div);
   });
 }
 
-function renderStoriesProgress() {
-  const progressBar = document.getElementById("storiesProgress");
-  progressBar.innerHTML = "";
-  stories.forEach((story, idx) => {
-    const segment = document.createElement("div");
-    segment.className = "stories-progress-segment";
-    segment.innerHTML = `<div class="stories-progress-fill" id="stories-progress-fill-${idx}"></div>`;
-    progressBar.appendChild(segment);
-  });
-}
+// Show all stories for a user
+function openUserStories(storiesForUser) {
+  let userStoryIndex = 0;
 
-function startStoriesProgress(index) {
-  // Fill previous segments, reset others
-  document.querySelectorAll(".stories-progress-fill").forEach((fill, idx) => {
-    fill.style.width = idx < index ? "100%" : "0%";
-  });
+  function showStory(idx) {
+    currentIndex = idx;
+    const viewer = document.getElementById("storyViewer");
+    const content = document.getElementById("storyContent");
+    viewer.style.display = "flex";
+    content.innerHTML = "";
 
-  // Animate current segment
-  const fill = document.getElementById(`stories-progress-fill-${index}`);
-  if (!fill) return;
-  let width = 0;
-  const duration = 30000;
-  const step = 100;
-  const increment = (step / duration) * 100;
-  clearInterval(progressInterval);
-  progressInterval = setInterval(() => {
-    if (width >= 100) {
-      fill.style.width = "100%";
-      clearInterval(progressInterval);
+    renderStoriesProgressUser(storiesForUser);
+
+    const story = storiesForUser[idx];
+    if (story.type === "image") {
+      const img = document.createElement("img");
+      img.src = story.content;
+      content.appendChild(img);
     } else {
-      width += increment;
-      fill.style.width = width + "%";
+      const video = document.createElement("video");
+      video.src = URL.createObjectURL(story.content);
+      video.controls = true;
+      video.autoplay = true;
+      content.appendChild(video);
     }
-  }, step);
-}
 
-// Open story viewer
-function openStory(index) {
-  currentIndex = index;
-  const viewer = document.getElementById("storyViewer");
-  const content = document.getElementById("storyContent");
-
-  viewer.style.display = "flex";
-  content.innerHTML = "";
-
-  // Render progress bar segments for current session
-  renderStoriesProgress();
-
-  const story = stories[index];
-
-  if (story.type === "image") {
-    const img = document.createElement("img");
-    img.src = story.content;
-    content.appendChild(img);
-  } else {
-    const video = document.createElement("video");
-    video.src = URL.createObjectURL(story.content);
-    video.controls = true;
-    video.autoplay = true;
-    content.appendChild(video);
+    resetAutoAdvanceUser();
+    startStoriesProgressUser(idx, storiesForUser.length);
   }
 
-  resetAutoAdvance();
-  startStoriesProgress(index);
+  function nextUserStory() {
+    if (userStoryIndex < storiesForUser.length - 1) {
+      userStoryIndex++;
+      showStory(userStoryIndex);
+    } else {
+      closeStory();
+    }
+  }
+
+  function prevUserStory() {
+    if (userStoryIndex > 0) {
+      userStoryIndex--;
+      showStory(userStoryIndex);
+    }
+  }
+
+  function resetAutoAdvanceUser() {
+    clearTimeout(autoAdvanceTimer);
+    autoAdvanceTimer = setTimeout(() => {
+      nextUserStory();
+    }, 30000);
+  }
+
+  // Progress bar for user stories
+  function renderStoriesProgressUser(storiesForUser) {
+    const progressBar = document.getElementById("storiesProgress");
+    progressBar.innerHTML = "";
+    storiesForUser.forEach((story, idx) => {
+      const segment = document.createElement("div");
+      segment.className = "stories-progress-segment";
+      segment.innerHTML = `<div class="stories-progress-fill" id="stories-progress-fill-${idx}"></div>`;
+      progressBar.appendChild(segment);
+    });
+  }
+
+  function startStoriesProgressUser(index, total) {
+    document.querySelectorAll(".stories-progress-fill").forEach((fill, idx) => {
+      fill.style.width = idx < index ? "100%" : "0%";
+    });
+
+    const fill = document.getElementById(`stories-progress-fill-${index}`);
+    if (!fill) return;
+    let width = 0;
+    const duration = 30000;
+    const step = 100;
+    const increment = (step / duration) * 100;
+    clearInterval(progressInterval);
+    progressInterval = setInterval(() => {
+      if (width >= 100) {
+        fill.style.width = "100%";
+        clearInterval(progressInterval);
+      } else {
+        width += increment;
+        fill.style.width = width + "%";
+      }
+    }, step);
+  }
+
+  // Initial show
+  showStory(userStoryIndex);
+
+  // Override navigation for user stories
+  window.nextStory = nextUserStory;
+  window.prevStory = prevUserStory;
 }
 
 // Progress Bar Logic for Story Bar
